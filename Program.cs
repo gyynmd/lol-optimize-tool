@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("英雄联盟清理工具")]
 [assembly: AssemblyDescription("自动检测/手动选择英雄联盟安装目录，需要管理员权限")]
 [assembly: AssemblyProduct("LOL_Optimize")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 namespace LolOptimize
 {
@@ -34,6 +34,12 @@ namespace LolOptimize
             {
                 string report = Cleaner.Run(args[1]);
                 File.WriteAllText(args[2], report, new UTF8Encoding(false));
+                return;
+            }
+            if (args.Length >= 3 && args[0].Equals("/testrunning", StringComparison.OrdinalIgnoreCase))
+            {
+                string running = LolPaths.FindRunningProcesses(args[1]);
+                File.WriteAllText(args[2], running == null ? "" : running, new UTF8Encoding(false));
                 return;
             }
 #endif
@@ -128,10 +134,25 @@ namespace LolOptimize
 
             List<string> found = new List<string>();
             Process[] processes = Process.GetProcesses();
+            Process current = Process.GetCurrentProcess();
+            int currentPid = current.Id;
+            string currentExe = null;
+            try
+            {
+                currentExe = current.MainModule.FileName;
+            }
+            catch
+            {
+            }
             try
             {
                 foreach (Process p in processes)
                 {
+                    if (p.Id == currentPid)
+                    {
+                        continue;
+                    }
+
                     bool hit = false;
                     try
                     {
@@ -140,6 +161,12 @@ namespace LolOptimize
                             path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                         {
                             hit = true;
+                        }
+                        if (!string.IsNullOrEmpty(currentExe) &&
+                            !string.IsNullOrEmpty(path) &&
+                            string.Equals(path, currentExe, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
                         }
                     }
                     catch
@@ -170,6 +197,7 @@ namespace LolOptimize
                 {
                     p.Dispose();
                 }
+                current.Dispose();
             }
 
             if (found.Count == 0)
@@ -672,7 +700,7 @@ namespace LolOptimize
 
         public MainForm()
         {
-            Text = "英雄联盟清理工具（管理员）";
+            Text = "英雄联盟清理工具 v1.0.1（管理员）";
             Font = new Font("Microsoft YaHei UI", 9F);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
